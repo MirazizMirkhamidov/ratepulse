@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RatePulse: currency converter and bank markup check</title>
+  <meta name="description" content="Convert currencies at the European Central Bank's daily reference rate and see how much a bank's exchange-rate markup costs you." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="antialiased selection:bg-sky-500/15 selection:text-sky-900">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-slate-900 flex items-center justify-center shadow-xs shrink-0">
+          <svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.3" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5l5.5-5.5 4 4L21 6.5M15.5 6.5H21V12" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">RatePulse</h1>
+          <p class="text-xs font-medium text-slate-500">Currency Converter &amp; Market Overview</p>
+        </div>
+      </div>
+
+      <!-- Clean Right-Side Controls: Data Source Badge + Refresh Button -->
+      <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <span id="data-source-dot" class="w-2 h-2 rounded-full bg-slate-300 shrink-0"></span>
+          <span id="data-source-badge" class="font-semibold text-slate-700">Loading rates…</span>
+        </div>
+
+        <button id="btn-refresh" type="button" title="Fetch latest exchange rates"
+          class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
+          <svg id="refresh-icon" class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Refresh</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner" class="fixed bottom-4 right-4 z-50 pointer-events-none transition-all duration-300 opacity-0 translate-y-2">
+    <div id="toast-text" class="px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl border border-slate-700">
+      Rates refreshed
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- ROW 1: Focused Currency Converter (Left) + Market Overview & Trend Chart (Right) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+
+      <!-- Left Column (5 cols): Currency Converter Card -->
+      <div class="lg:col-span-5 editorial-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Currency Converter</h2>
+            <span id="pair-badge" class="font-mono-num text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-sky-50 text-sky-700 border border-sky-200/80">
+              USD / CAD
+            </span>
+          </div>
+
+          <!-- Amount Input -->
+          <div class="mb-4">
+            <label for="amount-input" class="block text-xs font-semibold text-slate-600 mb-1.5">Amount</label>
+            <div class="input-well rounded-xl px-3.5 py-3 flex items-center justify-between gap-2">
+              <span id="source-symbol" class="font-mono-num text-lg font-semibold text-slate-400">$</span>
+              <input id="amount-input" type="number" min="0" step="any" value="1000"
+                class="w-full bg-transparent font-mono-num text-2xl font-bold text-slate-900 outline-none" />
+              <span id="source-code-pill" class="font-mono-num text-xs font-bold px-2 py-1 rounded-md bg-slate-200/70 text-slate-700">USD</span>
+            </div>
+          </div>
+
+          <!-- From / Swap / To Currency Selectors -->
+          <div class="grid grid-cols-[1fr_auto_1fr] items-end gap-2.5 mb-5">
+            <div>
+              <label for="source-select" class="block text-xs font-semibold text-slate-600 mb-1.5">From</label>
+              <select id="source-select" class="w-full input-field input-well rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none cursor-pointer"></select>
+            </div>
+
+            <button id="btn-swap" type="button" title="Swap From and To currencies"
+              class="w-10 h-10 rounded-full bg-slate-100 hover:bg-sky-50 border border-slate-200 hover:border-sky-300 text-slate-700 hover:text-sky-700 flex items-center justify-center transition active:scale-95 cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+              </svg>
+            </button>
+
+            <div>
+              <label for="target-select" class="block text-xs font-semibold text-slate-600 mb-1.5">To</label>
+              <select id="target-select" class="w-full input-field input-well rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none cursor-pointer"></select>
+            </div>
+          </div>
+
+          <!-- Converted Amount & Bidirectional Unit Rates -->
+          <div class="rounded-2xl bg-slate-50 border border-slate-200/90 p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 mb-1">
+              <span id="conversion-subtitle">1,000 USD equals</span>
+              <span id="markup-status-pill" class="font-mono-num text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                Mid-market rate, no markup
+              </span>
+            </div>
+
+            <div id="converted-result-display" class="font-mono-num text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight my-1.5">
+              –
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-3 mt-3 border-t border-slate-200/80 text-xs font-mono-num text-slate-600">
+              <span id="unit-rate-forward">&nbsp;</span>
+              <span id="unit-rate-inverse" class="text-slate-400">&nbsp;</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional Fee / Bank Markup Slider + Dual Spot Rate Timestamps -->
+        <div class="mt-4 pt-3.5 border-t border-slate-100 space-y-3">
+          <div>
+            <div class="flex items-center justify-between gap-3">
+              <label for="fee-markup-slider" class="text-xs font-medium text-slate-600 whitespace-nowrap">
+                Fee / Bank Markup (%):
+              </label>
+              <input id="fee-markup-slider" type="range" min="0" max="5" step="0.1" value="0" class="w-full max-w-[155px]" />
+              <span id="fee-markup-value" class="font-mono-num text-xs font-semibold text-slate-800 w-11 text-right">0.0%</span>
+            </div>
+
+            <div id="adjusted-payout-row" class="hidden mt-2 text-[11px] font-mono-num flex items-center justify-between bg-amber-50/80 border border-amber-200/80 rounded-lg px-2.5 py-1.5">
+              <span class="text-amber-900">Adjusted payout after markup:</span>
+              <span id="adjusted-payout-value" class="font-bold text-amber-900">CA$0.00</span>
+            </div>
+          </div>
+
+          <!-- Dual Spot Rate Timestamps Box -->
+          <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1.5 text-[11px]">
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <span class="font-medium text-slate-500">Rate published:</span>
+              <span id="official-fixing-timestamp" class="font-mono-num font-semibold text-slate-800">–</span>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-1">
+              <span class="font-medium text-slate-500">Checked by this page:</span>
+              <span id="local-fetch-timestamp" class="font-mono-num font-semibold text-slate-700">–</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column (7 cols): Market Overview & Historical Trend Chart -->
+      <div class="lg:col-span-7 editorial-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <!-- Header & Timeframe Selector Tabs -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Market Overview &amp; Trend</h2>
+                <span id="trend-change-pill" class="font-mono-num text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                  +0.00%
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">Hover or touch the chart to inspect historical daily rates and period return</p>
+            </div>
+
+            <!-- Timeframe Tabs: 7D, 30D, 90D, 1Y -->
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+              <button type="button" data-days="7" class="timeframe-btn px-2.5 py-1 rounded-lg text-xs font-mono-num font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">7D</button>
+              <button type="button" data-days="30" class="timeframe-btn px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-white text-slate-900 shadow-xs transition cursor-pointer">30D</button>
+              <button type="button" data-days="90" class="timeframe-btn px-2.5 py-1 rounded-lg text-xs font-mono-num font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">90D</button>
+              <button type="button" data-days="365" class="timeframe-btn px-2.5 py-1 rounded-lg text-xs font-mono-num font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer">1Y</button>
+            </div>
+          </div>
+
+          <!-- High-DPI HTML5 Canvas Chart -->
+          <div class="relative w-full h-56 sm:h-64 rounded-xl bg-slate-50/70 border border-slate-200/80 overflow-hidden mb-4">
+            <canvas id="trend-canvas" class="w-full h-full block"></canvas>
+            <div id="chart-message" class="hidden absolute inset-0 flex items-center justify-center px-6 text-center text-xs text-slate-500"></div>
+
+            <!-- Interactive Crosshair Hover Tooltip -->
+            <div id="chart-tooltip" class="pointer-events-none hidden absolute z-10 px-3 py-2 rounded-xl bg-slate-900 text-white shadow-lg text-xs space-y-0.5 min-w-[175px]">
+              <div id="tt-date" class="font-mono-num text-[11px] text-slate-400">YYYY-MM-DD</div>
+              <div id="tt-rate" class="font-mono-num text-sm font-bold text-white"></div>
+              <div id="tt-pct" class="font-mono-num text-[11px] text-emerald-400 pt-1 border-t border-slate-800">+0.00% vs. period start</div>
+            </div>
+          </div>
+
+          <!-- 5-Metric KPI Summary Strip -->
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Spot Rate</div>
+              <div id="kpi-spot" class="font-mono-num text-sm font-bold text-slate-900 mt-0.5">–</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Mid-market</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Period Change</div>
+              <div id="kpi-change" class="font-mono-num text-sm font-bold text-emerald-600 mt-0.5">+0.00%</div>
+              <div id="kpi-change-window" class="text-[10px] text-slate-400 mt-0.5">30D return</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Period High</div>
+              <div id="kpi-high" class="font-mono-num text-sm font-bold text-slate-800 mt-0.5">-.----</div>
+              <div id="kpi-high-date" class="font-mono-num text-[10px] text-slate-400 mt-0.5">----.--.--</div>
+            </div>
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Period Low</div>
+              <div id="kpi-low" class="font-mono-num text-sm font-bold text-slate-800 mt-0.5">-.----</div>
+              <div id="kpi-low-date" class="font-mono-num text-[10px] text-slate-400 mt-0.5">----.--.--</div>
+            </div>
+            <div class="col-span-2 sm:col-span-1 rounded-xl bg-slate-50 border border-slate-200/80 p-2.5">
+              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Daily Volatility</div>
+              <div id="kpi-vol" class="font-mono-num text-sm font-bold text-sky-700 mt-0.5">0.00%</div>
+              <div class="text-[10px] text-slate-400 mt-0.5">Daily std. dev.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto-Generated Plain-English Market Summary Box -->
+        <div class="mt-4 rounded-xl bg-sky-50/70 border border-sky-200/75 px-3.5 py-2.5 flex items-start gap-2.5">
+          <svg class="w-4 h-4 text-sky-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-800 mr-1.5">Market Summary:</span>
+            <span id="market-summary-text" class="text-xs leading-relaxed text-slate-700">
+              Analyzing historical rate movements...
+            </span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROW 2: Global Basket Watchlist -->
+    <section class="editorial-card rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">Global Basket Watchlist</h2>
+          <p class="text-xs text-slate-500 mt-0.5">
+            What <span id="watchlist-amount-label" class="font-mono-num font-semibold text-slate-800">–</span> is worth in other major currencies, with each rate's last 30 days
+          </p>
+        </div>
+        <span class="text-[11px] font-medium text-slate-400">Click any currency card to set as active target</span>
+      </div>
+
+      <div id="watchlist-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <!-- Populated dynamically by AppUI -->
+      </div>
+    </section>
+
+    <!-- ROW 3: Data Provenance & Methodology Card -->
+    <section class="editorial-card rounded-2xl p-5 sm:p-6">
+      <div class="flex items-center gap-2 mb-4 pb-3 border-b border-slate-100">
+        <svg class="w-4 h-4 text-sky-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Data Provenance &amp; Methodology</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs leading-relaxed text-slate-600">
+        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 p-3.5">
+          <h3 class="font-bold text-slate-900 mb-1">Where the rates come from</h3>
+          <p>
+            The <a class="text-sky-700 underline" href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html" target="_blank" rel="noopener">European Central Bank</a> publishes reference rates once each working day, around 16:00 Central European Time. RatePulse reads them through the free, open-source <a class="text-sky-700 underline" href="https://frankfurter.dev" target="_blank" rel="noopener">Frankfurter API</a>.
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 p-3.5">
+          <h3 class="font-bold text-slate-900 mb-1">What a reference rate is</h3>
+          <p>
+            It is close to the <strong>mid-market rate</strong>: the midpoint between the price banks pay for a currency and the price they sell it for. It is not a live trading price, and no bank will give you exactly this rate.
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 p-3.5">
+          <h3 class="font-bold text-slate-900 mb-1">If the main source is down</h3>
+          <p>
+            RatePulse falls back to <a class="text-sky-700 underline" href="https://www.exchangerate-api.com" target="_blank" rel="noopener">ExchangeRate-API</a>'s free daily rates, then to the last rates it saved in your browser. The badge at the top always names the source in use. If none is available, the page says so rather than showing estimates.
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50/80 border border-slate-200/70 p-3.5">
+          <h3 class="font-bold text-slate-900 mb-1">What the markup slider shows</h3>
+          <p>
+            Banks and card networks usually charge for conversion by giving you a worse rate, not a visible fee. Set the slider to a bank's markup to see what you would actually receive. Figures are for information, not financial advice.
+          </p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // ---------------------------------------------------------------------
+    // Currencies offered. Every one of these is published by the ECB.
+    // ---------------------------------------------------------------------
+    const CURRENCIES = {
+      USD: { name: "US Dollar", flag: "🇺🇸" },
+      CAD: { name: "Canadian Dollar", flag: "🇨🇦" },
+      EUR: { name: "Euro", flag: "🇪🇺" },
+      GBP: { name: "British Pound", flag: "🇬🇧" },
+      JPY: { name: "Japanese Yen", flag: "🇯🇵" },
+      AUD: { name: "Australian Dollar", flag: "🇦🇺" },
+      CHF: { name: "Swiss Franc", flag: "🇨🇭" },
+      CNY: { name: "Chinese Yuan", flag: "🇨🇳" },
+      INR: { name: "Indian Rupee", flag: "🇮🇳" },
+      MXN: { name: "Mexican Peso", flag: "🇲🇽" },
+      SGD: { name: "Singapore Dollar", flag: "🇸🇬" },
+      NZD: { name: "New Zealand Dollar", flag: "🇳🇿" },
+      SEK: { name: "Swedish Krona", flag: "🇸🇪" },
+      KRW: { name: "South Korean Won", flag: "🇰🇷" },
+      BRL: { name: "Brazilian Real", flag: "🇧🇷" },
+    };
+
+    const WATCHLIST_CODES = ["EUR", "GBP", "JPY", "CAD", "AUD", "CHF", "USD"];
+    const FRANKFURTER = "https://api.frankfurter.dev/v1";
+    const BACKUP = "https://open.er-api.com/v6/latest";
+
+    const SOURCES = {
+      ecb: { label: "Source: European Central Bank via Frankfurter", dot: "bg-emerald-500" },
+      backup: { label: "Source: ExchangeRate-API (backup)", dot: "bg-amber-500" },
+    };
+
+    // ---------------------------------------------------------------------
+    // RateService: fetches rates and remembers the last good answer.
+    // It never invents a number: if nothing is available, it throws.
+    // ---------------------------------------------------------------------
+    class RateService {
+      constructor() {
+        this.prefix = "ratepulse_v3_";
+        this.latestTtl = 10 * 60 * 1000;
+        this.historyTtl = 60 * 60 * 1000;
+      }
+
+      read(key) {
+        try {
+          return JSON.parse(localStorage.getItem(this.prefix + key));
+        } catch {
+          return null;
+        }
+      }
+
+      write(key, value) {
+        try {
+          localStorage.setItem(this.prefix + key, JSON.stringify(value));
+        } catch {
+          // Storage full or switched off: the page still works, it just downloads again.
+        }
+      }
+
+      async fetchJSON(url, timeoutMs = 6000) {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const response = await fetch(url, { signal: controller.signal });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return await response.json();
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+
+      // Returns { rates, source, published, checkedAt, saved }
+      // source: "ecb" or "backup"; saved: true when this is an older stored copy.
+      async getLatest(base, force = false) {
+        const key = `latest_${base}`;
+        const stored = this.read(key);
+        if (!force && stored && Date.now() - stored.checkedAt < this.latestTtl) {
+          return { ...stored, saved: false };
+        }
+
+        const codes = Object.keys(CURRENCIES).filter((c) => c !== base).join(",");
+        try {
+          const data = await this.fetchJSON(`${FRANKFURTER}/latest?base=${base}&symbols=${codes}`);
+          const result = { rates: { ...data.rates, [base]: 1 }, source: "ecb", published: data.date, checkedAt: Date.now() };
+          this.write(key, result);
+          return { ...result, saved: false };
+        } catch (err) {
+          console.warn("Frankfurter unavailable, trying the backup:", err.message);
+        }
+
+        try {
+          const data = await this.fetchJSON(`${BACKUP}/${base}`);
+          if (data.result !== "success") throw new Error(data["error-type"] || "unexpected answer");
+          const rates = { [base]: 1 };
+          for (const code of Object.keys(CURRENCIES)) {
+            if (typeof data.rates[code] === "number") rates[code] = data.rates[code];
+          }
+          const result = { rates, source: "backup", published: data.time_last_update_utc, checkedAt: Date.now() };
+          this.write(key, result);
+          return { ...result, saved: false };
+        } catch (err) {
+          console.warn("Backup unavailable:", err.message);
+        }
+
+        if (stored) return { ...stored, saved: true };
+        throw new Error("No exchange rates are available right now. Check your connection and press Refresh.");
+      }
+
+      // Daily rates for several targets in one request: { CODE: [{ date, rate }] }
+      async getHistory(base, targets, days, force = false) {
+        const list = targets.filter((c) => c !== base);
+        const key = `history_${base}_${list.join("-")}_${days}`;
+        const stored = this.read(key);
+        if (!force && stored && Date.now() - stored.checkedAt < this.historyTtl) {
+          return stored.series;
+        }
+        const start = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
+        try {
+          const data = await this.fetchJSON(`${FRANKFURTER}/${start}..?base=${base}&symbols=${list.join(",")}`, 8000);
+          const series = Object.fromEntries(list.map((c) => [c, []]));
+          for (const date of Object.keys(data.rates).sort()) {
+            for (const c of list) {
+              const rate = data.rates[date][c];
+              if (typeof rate === "number") series[c].push({ date, rate });
+            }
+          }
+          this.write(key, { checkedAt: Date.now(), series });
+          return series;
+        } catch (err) {
+          if (stored) return stored.series;
+          throw new Error("Historical rates are unavailable right now.");
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // AnalyticsEngine: period change, high/low and volatility.
+    // ---------------------------------------------------------------------
+    class AnalyticsEngine {
+      static analyze(series) {
+        if (!series || series.length < 2) return null;
+        let high = series[0];
+        let low = series[0];
+        for (const pt of series) {
+          if (pt.rate > high.rate) high = pt;
+          if (pt.rate < low.rate) low = pt;
+        }
+        const first = series[0].rate;
+        const last = series[series.length - 1].rate;
+
+        // Volatility: standard deviation of day-to-day % changes (sample, n - 1).
+        const returns = [];
+        for (let i = 1; i < series.length; i++) {
+          returns.push((series[i].rate - series[i - 1].rate) / series[i - 1].rate);
+        }
+        const mean = returns.reduce((a, b) => a + b, 0) / returns.length;
+        const variance = returns.length > 1
+          ? returns.reduce((acc, r) => acc + (r - mean) ** 2, 0) / (returns.length - 1)
+          : 0;
+
+        const span = high.rate - low.rate;
+        return {
+          high: high.rate,
+          highDate: high.date,
+          low: low.rate,
+          lowDate: low.date,
+          pctChange: ((last - first) / first) * 100,
+          dailyVolatilityPct: Math.sqrt(variance) * 100,
+          rangePosition: span > 0 ? (last - low.rate) / span : 0.5,
+          observations: series.length,
+        };
+      }
+
+      static buildSummary(source, target, days, stats) {
+        const windowText = days === 365 ? "past year" : `past ${days} days`;
+        const sign = stats.pctChange >= 0 ? "+" : "";
+        const direction =
+          stats.pctChange > 0.15 ? `rose ${stats.pctChange.toFixed(2)}%`
+          : stats.pctChange < -0.15 ? `fell ${Math.abs(stats.pctChange).toFixed(2)}%`
+          : `barely moved (${sign}${stats.pctChange.toFixed(2)}%)`;
+        const where =
+          stats.rangePosition >= 0.78 ? `It is near the top of that range (high ${formatRate(stats.high)} on ${stats.highDate})`
+          : stats.rangePosition <= 0.22 ? `It is near the bottom of that range (low ${formatRate(stats.low)} on ${stats.lowDate})`
+          : `It sits mid-range, between ${formatRate(stats.low)} and ${formatRate(stats.high)}`;
+        const calm =
+          stats.dailyVolatilityPct < 0.35 ? "a calm"
+          : stats.dailyVolatilityPct < 0.75 ? "a moderate"
+          : "a jumpy";
+        return `${source} to ${target} ${direction} over the ${windowText}. ${where}, with ${calm} average daily move of ${stats.dailyVolatilityPct.toFixed(2)}%.`;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // TrendChart: line chart on a canvas, sharp on Retina screens.
+    // ---------------------------------------------------------------------
+    class TrendChart {
+      constructor(canvas, tooltip, message) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext("2d");
+        this.tooltip = tooltip;
+        this.message = message;
+        this.series = [];
+        this.meta = { base: "USD", target: "CAD" };
+        this.hoverIndex = -1;
+        this.pad = { top: 18, right: 16, bottom: 26, left: 60 };
+        this.bindEvents();
+      }
+
+      update(series, meta) {
+        this.series = series || [];
+        this.meta = meta;
+        this.hoverIndex = -1;
+        this.tooltip.classList.add("hidden");
+        this.message.classList.add("hidden");
+        this.render();
+      }
+
+      showMessage(text) {
+        this.series = [];
+        this.tooltip.classList.add("hidden");
+        this.message.textContent = text;
+        this.message.classList.remove("hidden");
+        this.render();
+      }
+
+      bindEvents() {
+        const move = (clientX) => {
+          if (this.series.length < 2) return;
+          const rect = this.canvas.getBoundingClientRect();
+          const plotW = rect.width - this.pad.left - this.pad.right;
+          const ratio = Math.max(0, Math.min(1, (clientX - rect.left - this.pad.left) / plotW));
+          const idx = Math.round(ratio * (this.series.length - 1));
+          if (idx !== this.hoverIndex) {
+            this.hoverIndex = idx;
+            this.render();
+          }
+          this.positionTooltip(idx, rect);
+        };
+        const leave = () => {
+          this.hoverIndex = -1;
+          this.tooltip.classList.add("hidden");
+          this.render();
+        };
+        this.canvas.addEventListener("mousemove", (e) => move(e.clientX));
+        this.canvas.addEventListener("touchmove", (e) => e.touches[0] && move(e.touches[0].clientX), { passive: true });
+        this.canvas.addEventListener("mouseleave", leave);
+        this.canvas.addEventListener("touchend", leave);
+      }
+
+      positionTooltip(idx, rect) {
+        const pt = this.series[idx];
+        const first = this.series[0].rate;
+        const diff = ((pt.rate - first) / first) * 100;
+        document.getElementById("tt-date").textContent = pt.date;
+        document.getElementById("tt-rate").textContent = `1 ${this.meta.base} = ${formatRate(pt.rate)} ${this.meta.target}`;
+        const pct = document.getElementById("tt-pct");
+        pct.textContent = `${diff >= 0 ? "+" : ""}${diff.toFixed(2)}% since the start of the period`;
+        pct.className = `font-mono-num text-[11px] pt-1 border-t border-slate-800 ${diff >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+        this.tooltip.classList.remove("hidden");
+
+        const plotW = rect.width - this.pad.left - this.pad.right;
+        const px = this.pad.left + (idx / (this.series.length - 1)) * plotW;
+        const tipW = 200;
+        this.tooltip.style.left = `${px + tipW + 14 > rect.width ? Math.max(8, px - tipW - 10) : px + 10}px`;
+        this.tooltip.style.top = "12px";
+      }
+
+      render() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = this.canvas.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        this.canvas.width = rect.width * dpr;
+        this.canvas.height = rect.height * dpr;
+        const ctx = this.ctx;
+        ctx.scale(dpr, dpr);
+        const w = rect.width;
+        const h = rect.height;
+        ctx.clearRect(0, 0, w, h);
+        if (this.series.length < 2) return;
+
+        const vals = this.series.map((p) => p.rate);
+        const minVal = Math.min(...vals);
+        const maxVal = Math.max(...vals);
+        const span = maxVal - minVal || maxVal * 0.002 || 0.001;
+        const yMin = minVal - span * 0.14;
+        const yMax = maxVal + span * 0.14;
+        const plotL = this.pad.left;
+        const plotR = w - this.pad.right;
+        const plotT = this.pad.top;
+        const plotB = h - this.pad.bottom;
+        const x = (i) => plotL + (i / (this.series.length - 1)) * (plotR - plotL);
+        const y = (v) => plotB - ((v - yMin) / (yMax - yMin)) * (plotB - plotT);
+
+        ctx.font = '11px "JetBrains Mono", monospace';
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let s = 0; s <= 4; s++) {
+          const val = yMin + (s / 4) * (yMax - yMin);
+          ctx.strokeStyle = "#E2E8F0";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(plotL, y(val));
+          ctx.lineTo(plotR, y(val));
+          ctx.stroke();
+          ctx.fillStyle = "#64748B";
+          ctx.fillText(formatRate(val), plotL - 8, y(val));
+        }
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const labels = w < 440 ? 3 : 5;
+        for (let i = 0; i < labels; i++) {
+          const idx = Math.round((i / (labels - 1)) * (this.series.length - 1));
+          ctx.fillText(this.series[idx].date.slice(5), x(idx), plotB + 7);
+        }
+
+        const isUp = vals[vals.length - 1] >= vals[0];
+        const stroke = isUp ? "#0284C7" : "#E11D48";
+        const gradient = ctx.createLinearGradient(0, plotT, 0, plotB);
+        gradient.addColorStop(0, isUp ? "rgba(2, 132, 199, 0.18)" : "rgba(225, 29, 72, 0.14)");
+        gradient.addColorStop(1, "rgba(248, 250, 252, 0)");
+
+        const trace = () => {
+          ctx.beginPath();
+          vals.forEach((v, i) => (i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v))));
+        };
+        trace();
+        ctx.lineTo(plotR, plotB);
+        ctx.lineTo(plotL, plotB);
+        ctx.closePath();
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        trace();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 2.25;
+        ctx.lineJoin = "round";
+        ctx.stroke();
+
+        const dot = (i, r, fill, ring) => {
+          ctx.beginPath();
+          ctx.arc(x(i), y(vals[i]), r, 0, Math.PI * 2);
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = "#FFFFFF";
+          ctx.lineWidth = ring;
+          ctx.stroke();
+        };
+        dot(vals.length - 1, 4, stroke, 1.8);
+
+        if (this.hoverIndex >= 0) {
+          ctx.save();
+          ctx.setLineDash([3, 3]);
+          ctx.strokeStyle = "#94A3B8";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x(this.hoverIndex), plotT);
+          ctx.lineTo(x(this.hoverIndex), plotB);
+          ctx.stroke();
+          ctx.restore();
+          dot(this.hoverIndex, 5, "#0F172A", 2);
+        }
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // Formatting
+    // ---------------------------------------------------------------------
+    function formatRate(rate) {
+      if (!Number.isFinite(rate)) return "–";
+      if (rate >= 500) return rate.toFixed(1);
+      if (rate >= 50) return rate.toFixed(2);
+      if (rate >= 5) return rate.toFixed(3);
+      return rate.toFixed(4);
+    }
+
+    function formatCurrency(amount, code) {
+      try {
+        return new Intl.NumberFormat("en-US", { style: "currency", currency: code }).format(amount);
+      } catch {
+        return `${amount.toFixed(2)} ${code}`;
+      }
+    }
+
+    function formatDay(isoDate) {
+      return new Date(`${isoDate}T12:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+    }
+
+    function sourceSymbol(code) {
+      const part = new Intl.NumberFormat("en-US", { style: "currency", currency: code }).formatToParts(0).find((p) => p.type === "currency");
+      return part ? part.value : code;
+    }
+
+    // ---------------------------------------------------------------------
+    // AppUI: state, rendering and events
+    // ---------------------------------------------------------------------
+    class AppUI {
+      constructor() {
+        this.rates = new RateService();
+        this.chart = new TrendChart(
+          document.getElementById("trend-canvas"),
+          document.getElementById("chart-tooltip"),
+          document.getElementById("chart-message"),
+        );
+        this.state = {
+          amount: 1000,
+          source: "USD",
+          target: "CAD",
+          days: 30,
+          markupPct: 0,
+          latest: null,
+          history: [],
+          sparks: {},
+        };
+        this.historyRequest = 0;
+        this.sparkRequest = 0;
+        this.populateSelects();
+        this.bindEvents();
+        window.addEventListener("resize", () => this.chart.render());
+      }
+
+      $(id) {
+        return document.getElementById(id);
+      }
+
+      populateSelects() {
+        for (const id of ["source-select", "target-select"]) {
+          const select = this.$(id);
+          for (const [code, meta] of Object.entries(CURRENCIES)) {
+            select.add(new Option(`${meta.flag} ${code}, ${meta.name}`, code));
+          }
+        }
+        this.$("source-select").value = this.state.source;
+        this.$("target-select").value = this.state.target;
+      }
+
+      bindEvents() {
+        this.$("amount-input").addEventListener("input", (e) => {
+          const value = parseFloat(e.target.value);
+          this.state.amount = Number.isFinite(value) && value >= 0 ? value : 0;
+          this.renderConverter();
+          this.renderWatchlist();
+        });
+
+        this.$("source-select").addEventListener("change", (e) => {
+          this.state.source = e.target.value;
+          this.loadAll();
+        });
+
+        this.$("target-select").addEventListener("change", (e) => {
+          this.state.target = e.target.value;
+          this.renderConverter();
+          this.renderWatchlist();
+          this.loadHistory();
+        });
+
+        this.$("btn-swap").addEventListener("click", () => {
+          [this.state.source, this.state.target] = [this.state.target, this.state.source];
+          this.$("source-select").value = this.state.source;
+          this.$("target-select").value = this.state.target;
+          this.loadAll();
+        });
+
+        this.$("fee-markup-slider").addEventListener("input", (e) => {
+          this.state.markupPct = parseFloat(e.target.value) || 0;
+          this.$("fee-markup-value").textContent = `${this.state.markupPct.toFixed(1)}%`;
+          this.renderConverter();
+        });
+
+        document.querySelectorAll(".timeframe-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            this.state.days = Number(btn.dataset.days);
+            document.querySelectorAll(".timeframe-btn").forEach((b) => {
+              b.className = "timeframe-btn px-2.5 py-1 rounded-lg text-xs font-mono-num font-medium text-slate-600 hover:text-slate-900 transition cursor-pointer";
+            });
+            btn.className = "timeframe-btn px-2.5 py-1 rounded-lg text-xs font-mono-num font-semibold bg-white text-slate-900 shadow-xs transition cursor-pointer";
+            this.loadHistory();
+          });
+        });
+
+        this.$("btn-refresh").addEventListener("click", async () => {
+          const before = this.state.latest?.published;
+          await this.loadAll(true);
+          const latest = this.state.latest;
+          if (!latest) return;
+          if (latest.saved) this.showToast("Still offline: showing the last saved rates.");
+          else if (latest.published === before) this.showToast(`No newer rates yet. The ECB publishes once each working day.`);
+          else this.showToast("New rates loaded.");
+        });
+      }
+
+      spotRate() {
+        if (this.state.source === this.state.target) return 1;
+        return this.state.latest?.rates[this.state.target];
+      }
+
+      async loadAll(force = false) {
+        const icon = this.$("refresh-icon");
+        icon.classList.add("animate-spin");
+        try {
+          this.state.latest = await this.rates.getLatest(this.state.source, force);
+        } catch (err) {
+          this.state.latest = null;
+          this.renderUnavailable(err.message);
+          icon.classList.remove("animate-spin");
+          return;
+        }
+        this.renderSource();
+        this.renderConverter();
+        this.renderWatchlist();
+        await Promise.all([this.loadHistory(force), this.loadSparklines(force)]);
+        icon.classList.remove("animate-spin");
+      }
+
+      async loadHistory(force = false) {
+        const { source, target, days } = this.state;
+        const id = ++this.historyRequest;
+        if (source === target) {
+          this.state.history = [];
+          this.renderMarketOverview();
+          this.chart.showMessage("Same currency on both sides: the rate is always 1.");
+          return;
+        }
+        try {
+          const series = await this.rates.getHistory(source, [target], days, force);
+          if (id !== this.historyRequest) return;
+          this.state.history = series[target];
+        } catch (err) {
+          if (id !== this.historyRequest) return;
+          this.state.history = [];
+        }
+        this.renderMarketOverview();
+      }
+
+      async loadSparklines(force = false) {
+        const { source } = this.state;
+        const id = ++this.sparkRequest;
+        const codes = WATCHLIST_CODES.filter((c) => c !== source);
+        try {
+          const series = await this.rates.getHistory(source, codes, 30, force);
+          if (id !== this.sparkRequest) return;
+          this.state.sparks = { base: source, series };
+        } catch {
+          if (id !== this.sparkRequest) return;
+          this.state.sparks = {};
+        }
+        this.renderWatchlist();
+      }
+
+      renderSource() {
+        const latest = this.state.latest;
+        const info = SOURCES[latest.source];
+        const dot = this.$("data-source-dot");
+        dot.className = `w-2 h-2 rounded-full shrink-0 ${latest.saved ? "bg-amber-500" : info.dot}`;
+        this.$("data-source-badge").textContent = latest.saved ? `${info.label}, saved copy` : info.label;
+
+        this.$("official-fixing-timestamp").textContent = latest.source === "ecb"
+          ? `${formatDay(latest.published)}, around 16:00 CET`
+          : new Date(latest.published).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+        const checked = new Date(latest.checkedAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "medium" });
+        this.$("local-fetch-timestamp").textContent = latest.saved ? `${checked} (last successful check)` : checked;
+      }
+
+      renderUnavailable(message) {
+        this.$("data-source-dot").className = "w-2 h-2 rounded-full shrink-0 bg-rose-500";
+        this.$("data-source-badge").textContent = "No rates available";
+        this.$("converted-result-display").textContent = "–";
+        this.$("conversion-subtitle").textContent = message;
+        this.$("unit-rate-forward").textContent = "";
+        this.$("unit-rate-inverse").textContent = "";
+        this.$("official-fixing-timestamp").textContent = "–";
+        this.$("local-fetch-timestamp").textContent = "–";
+        this.$("market-summary-text").textContent = "No data to summarize yet.";
+        this.$("watchlist-grid").textContent = "";
+        this.chart.showMessage(message);
+      }
+
+      renderConverter() {
+        const { amount, source, target, markupPct } = this.state;
+        this.$("pair-badge").textContent = `${source} / ${target}`;
+        this.$("source-symbol").textContent = sourceSymbol(source);
+        this.$("source-code-pill").textContent = source;
+        if (!this.state.latest) return;
+
+        const spot = this.spotRate();
+        if (!Number.isFinite(spot)) {
+          this.$("conversion-subtitle").textContent = `The current source has no ${source} to ${target} rate.`;
+          this.$("converted-result-display").textContent = "–";
+          this.$("unit-rate-forward").textContent = "";
+          this.$("unit-rate-inverse").textContent = "";
+          return;
+        }
+
+        this.$("conversion-subtitle").textContent = `${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${source} equals`;
+        this.$("converted-result-display").textContent = formatCurrency(amount * spot, target);
+        this.$("unit-rate-forward").textContent = `1 ${source} = ${formatRate(spot)} ${target}`;
+        this.$("unit-rate-inverse").textContent = `1 ${target} = ${formatRate(1 / spot)} ${source}`;
+
+        const pill = this.$("markup-status-pill");
+        const row = this.$("adjusted-payout-row");
+        if (markupPct > 0) {
+          const received = amount * spot * (1 - markupPct / 100);
+          pill.textContent = `${markupPct.toFixed(1)}% markup applied`;
+          pill.className = "font-mono-num text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md";
+          row.classList.remove("hidden");
+          this.$("adjusted-payout-value").textContent =
+            `${formatCurrency(received, target)} (you lose ${formatCurrency(amount * spot - received, target)})`;
+        } else {
+          pill.textContent = "Mid-market rate, no markup";
+          pill.className = "font-mono-num text-[11px] font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md";
+          row.classList.add("hidden");
+        }
+      }
+
+      renderMarketOverview() {
+        const { history, source, target, days } = this.state;
+        const spot = this.spotRate();
+        this.$("kpi-spot").textContent = formatRate(spot);
+        const windowLabel = days === 365 ? "1Y" : `${days}D`;
+        const stats = AnalyticsEngine.analyze(history);
+        const badge = this.$("trend-change-pill");
+        const fields = ["kpi-change", "kpi-high", "kpi-high-date", "kpi-low", "kpi-low-date", "kpi-vol"];
+
+        if (!stats) {
+          badge.textContent = "–";
+          badge.className = "font-mono-num text-xs font-semibold px-2 py-0.5 rounded-md bg-slate-50 text-slate-500 border border-slate-200/80";
+          fields.forEach((id) => (this.$(id).textContent = "–"));
+          if (source !== target) {
+            this.chart.showMessage("History is unavailable right now. The converter above still works.");
+            this.$("market-summary-text").textContent = "No history to summarize.";
+          } else {
+            this.$("market-summary-text").textContent = `${source} to ${target} is the same currency, so the rate is always 1.`;
+          }
+          return;
+        }
+
+        const sign = stats.pctChange >= 0 ? "+" : "";
+        badge.textContent = `${sign}${stats.pctChange.toFixed(2)}% (${windowLabel})`;
+        badge.className = `font-mono-num text-xs font-semibold px-2 py-0.5 rounded-md border ${
+          stats.pctChange >= 0 ? "bg-emerald-50 text-emerald-700 border-emerald-200/80" : "bg-rose-50 text-rose-700 border-rose-200/80"}`;
+        const change = this.$("kpi-change");
+        change.textContent = `${sign}${stats.pctChange.toFixed(2)}%`;
+        change.className = `font-mono-num text-sm font-bold mt-0.5 ${stats.pctChange >= 0 ? "text-emerald-600" : "text-rose-600"}`;
+        this.$("kpi-change-window").textContent = `${windowLabel} change`;
+        this.$("kpi-high").textContent = formatRate(stats.high);
+        this.$("kpi-high-date").textContent = stats.highDate;
+        this.$("kpi-low").textContent = formatRate(stats.low);
+        this.$("kpi-low-date").textContent = stats.lowDate;
+        this.$("kpi-vol").textContent = `${stats.dailyVolatilityPct.toFixed(2)}%`;
+        this.$("market-summary-text").textContent =
+          `${AnalyticsEngine.buildSummary(source, target, days, stats)} Based on ${stats.observations} ECB working-day rates.`;
+        this.chart.update(history, { base: source, target });
+      }
+
+      // Drawn in one pass with no network calls, so typing fast cannot duplicate cards.
+      renderWatchlist() {
+        const { source, target, amount, latest, sparks } = this.state;
+        const grid = this.$("watchlist-grid");
+        this.$("watchlist-amount-label").textContent = formatCurrency(amount, source);
+        grid.textContent = "";
+        if (!latest) return;
+
+        for (const code of WATCHLIST_CODES.filter((c) => c !== source).slice(0, 6)) {
+          const spot = latest.rates[code];
+          if (!Number.isFinite(spot)) continue;
+          const series = sparks.base === source ? sparks.series?.[code] ?? [] : [];
+          const pct = series.length > 1 ? ((series[series.length - 1].rate - series[0].rate) / series[0].rate) * 100 : null;
+
+          const card = document.createElement("button");
+          card.type = "button";
+          card.className = `text-left rounded-xl p-3.5 border transition cursor-pointer ${
+            code === target ? "bg-sky-50/80 border-sky-400 ring-1 ring-sky-400/30" : "bg-slate-50/70 hover:bg-white border-slate-200/90 hover:border-slate-300"}`;
+          card.innerHTML = `
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold text-slate-900 flex items-center gap-1.5"><span>${CURRENCIES[code].flag}</span><span>${code}</span></span>
+              ${pct === null ? "" : `<span class="font-mono-num text-[11px] font-semibold px-1.5 py-0.5 rounded ${
+                pct >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700"}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</span>`}
+            </div>
+            <div class="font-mono-num text-sm sm:text-base font-bold text-slate-900 truncate">${formatCurrency(amount * spot, code)}</div>
+            <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-200/70 gap-1">
+              <span class="font-mono-num text-[10px] text-slate-500 truncate">1 ${source} = ${formatRate(spot)}</span>
+              ${this.sparkline(series, pct !== null && pct >= 0 ? "#0284C7" : "#E11D48")}
+            </div>`;
+          card.setAttribute("aria-label", `Convert to ${CURRENCIES[code].name}`);
+          card.addEventListener("click", () => {
+            this.state.target = code;
+            this.$("target-select").value = code;
+            this.renderConverter();
+            this.renderWatchlist();
+            this.loadHistory();
+          });
+          grid.appendChild(card);
+        }
+      }
+
+      sparkline(series, color) {
+        if (series.length < 2) return "";
+        const vals = series.map((s) => s.rate);
+        const min = Math.min(...vals);
+        const span = Math.max(...vals) - min || 1;
+        const w = 54;
+        const h = 18;
+        const pts = vals.map((v, i) => `${((i / (vals.length - 1)) * w).toFixed(1)},${(h - ((v - min) / span) * (h - 4) - 2).toFixed(1)}`).join(" ");
+        return `<svg width="${w}" height="${h}" class="shrink-0 overflow-visible" aria-hidden="true">
+          <polyline fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+        </svg>`;
+      }
+
+      showToast(message) {
+        const banner = this.$("toast-banner");
+        this.$("toast-text").textContent = message;
+        banner.classList.remove("opacity-0", "translate-y-2");
+        banner.classList.add("opacity-100", "translate-y-0");
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+          banner.classList.add("opacity-0", "translate-y-2");
+          banner.classList.remove("opacity-100", "translate-y-0");
+        }, 3500);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      new AppUI().loadAll();
+    });
+  </script>
+</body>
+</html>

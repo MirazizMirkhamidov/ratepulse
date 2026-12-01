@@ -1,0 +1,13 @@
+{
+  "name": "ratepulse",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Currency converter that shows the mid-market rate and what a bank markup costs you.",
+  "scripts": {
+    "build:css": "tailwindcss -i src/input.css -o styles.css --minify",
+    "watch:css": "tailwindcss -i src/input.css -o styles.css --watch"
+  },
+  "devDependencies": {
+    "tailwindcss": "3.4.17"
+  }
+}
